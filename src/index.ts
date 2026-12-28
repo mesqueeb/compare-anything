@@ -3,6 +3,11 @@ import { isAnyObject, isArray, isNumber, isString } from 'is-what'
 export { compareObjectArraysBasedOn } from './compareObjectArraysBasedOn.js'
 export { compareObjectsBasedOn } from './compareObjectsBasedOn.js'
 
+// Define an own data property even for "__proto__", while keeping the public results plain objects.
+function setEntry<T>(record: { [key: string]: T }, key: string, value: NoInfer<T>): void {
+  Object.defineProperty(record, key, { value, enumerable: true, writable: true, configurable: true })
+}
+
 export function compareObjectProps(...params: { [key in string]: any }[]): {
   props: string[]
   presentInAll: { [key in string]: boolean }
@@ -22,9 +27,11 @@ export function compareObjectProps(...params: { [key in string]: any }[]): {
     }
     Object.keys(object).forEach((prop) => {
       propsSet.add(prop)
-      if (!(prop in res.presentIn)) res.presentIn[prop] = []
+      if (!Object.hasOwn(res.presentIn, prop)) {
+        setEntry(res.presentIn, prop, [])
+        setEntry(res.perProp, prop, [])
+      }
       res.presentIn[prop]?.push(index)
-      if (!(prop in res.perProp)) res.perProp[prop] = []
       res.perProp[prop]?.['push'](object)
     })
   })
@@ -32,7 +39,7 @@ export function compareObjectProps(...params: { [key in string]: any }[]): {
   res.presentInAll = Object.keys(res.presentIn).reduce<{ [key in string]: boolean }>(
     (carry, prop) => {
       const propCount = res.presentIn[prop]?.length
-      carry[prop] = propCount === paramCount
+      setEntry(carry, prop, propCount === paramCount)
       return carry
     },
     {},
@@ -63,11 +70,11 @@ export function compareArrays(...params: any[][]): {
     array.forEach((val, valIndex) => {
       valuesSet.add(val)
       const parsedVal = isNumber(val) || isString(val) ? String(val) : JSON.stringify(val)
-      if (!(parsedVal in res.infoPerValue)) {
-        res.infoPerValue[parsedVal] = {
+      if (!Object.hasOwn(res.infoPerValue, parsedVal)) {
+        setEntry(res.infoPerValue, parsedVal, {
           indexPerArray: getEmptyArray(),
           presentInAll: false,
-        }
+        })
       }
       const v = res.infoPerValue[parsedVal]
       if (v) v.indexPerArray[paramIndex] = valIndex
