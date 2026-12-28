@@ -1,6 +1,30 @@
 import { expect, test } from 'vitest'
 import { compareArrays, compareObjectProps } from '../src/index.js'
 
+test('compareObjectProps treats Object.prototype names as regular keys', () => {
+  const a = { constructor: 1, ['__proto__']: 2 }
+  const b = { toString: 3, ['__proto__']: 4 }
+
+  expect(compareObjectProps(a, b)).toEqual({
+    props: ['constructor', '__proto__', 'toString'],
+    presentInAll: { constructor: false, ['__proto__']: true, toString: false },
+    presentIn: { constructor: [0], ['__proto__']: [0, 1], toString: [1] },
+    perProp: { constructor: [a], ['__proto__']: [a, b], toString: [b] },
+  })
+})
+
+test('compareArrays treats Object.prototype names as regular values', () => {
+  expect(compareArrays(['constructor', '__proto__'], ['__proto__', 'toString'])).toEqual({
+    values: ['constructor', '__proto__', 'toString'],
+    infoPerValue: {
+      constructor: { indexPerArray: [0, undefined], presentInAll: false },
+      ['__proto__']: { indexPerArray: [1, 0], presentInAll: true },
+      toString: { indexPerArray: [undefined, 1], presentInAll: false },
+    },
+    presentInAll: ['__proto__'],
+  })
+})
+
 test('compareObjectProps', () => {
   let res, objectA, objectB
   objectA = { a: '', b: '', c: '', d: '' }
